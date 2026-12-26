@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ETKİNLİK CİVATA</title>
+<meta name="claude:search" content="Renkli metal somunları çelik cıvatalar arasında taşıyarak sıralanan 3D bulmaca oyunu (nut sort). Endüstriyel görünümlü; ilk beş bölüm öğretici, sonrası giderek zorlaşır.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:inherit;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;background:#1b1f23 repeating-linear-gradient(90deg,#ffffff05 0 1px,#0000 1px 4px),radial-gradient(circle at 50% 35%,#4a545e,#171a1d 80%);color:#e8edf1;font-family:-apple-system,system-ui,sans-serif;text-align:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+h1{font-size:22px;padding-top:14px}
+#hint{font-size:15px;color:#c3ccd4;padding:6px 20px;min-height:52px}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.row{display:flex;gap:10px;justify-content:center;padding:12px}
+button{font:600 17px -apple-system,sans-serif;padding:13px 22px;border-radius:8px;border:1px solid #0b0d0f;color:#15191c;background:linear-gradient(#f2f5f7,#98a2ab 55%,#b9c2c9);box-shadow:inset 0 1px #fff,0 3px 6px #0007}
+#win{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0009;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;z-index:2}
+#win.on{z-index:4;opacity:1;visibility:visible}
+.card{width:82%;max-width:320px;padding:26px 16px;border-radius:14px;border:1px solid #c9d1d8;background:linear-gradient(#56616b,#272d33)}
+.card h2{font-size:22px;margin:16px 0}
+.hex{display:inline-block;width:46px;height:50px;margin:0 5px;background:linear-gradient(135deg,#fff3b0,#e0a415 55%,#8a6208);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.on .card{animation:pop .45s cubic-bezier(.2,1.3,.4,1) both}
+.on .hex{animation:pop .4s cubic-bezier(.2,1.6,.4,1) both}
+.on .hex:nth-child(2){animation-delay:.12s}.on .hex:nth-child(3){animation-delay:.24s}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+#flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(#0000 45%,#e0362c99);opacity:0;transition:opacity .3s}
+#snd{position:absolute;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);padding:8px 12px;font-size:14px}
+#stage{transition:opacity .22s}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 10px 0}
+.bar h1{flex:1;padding:0;font-size:21px}
+.ic{width:48px;height:48px;padding:0;font-size:22px;flex:none}
+button{min-height:48px;transition:transform .12s,filter .12s;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.93);filter:brightness(.85)}
+button:disabled{opacity:.45}
+.screen{position:fixed;inset:0;z-index:5;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 18px calc(env(safe-area-inset-bottom,0px) + 16px);background:radial-gradient(circle at 50% 25%,#4d5864,#15181b 80%);display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;visibility:hidden;transform:scale(1.03);transition:opacity .3s,visibility .3s,transform .3s}
+.screen.on{opacity:1;visibility:visible;transform:none}
+.modal{background:#000c;z-index:6;justify-content:safe center}
+.screen>*{flex:none}
+.wide{width:100%;max-width:300px}
+.play{font-size:28px;min-height:68px;background:linear-gradient(#ffe27a,#e0a415 55%,#f4c23c)}
+#home{justify-content:safe center}
+#home svg{width:min(150px,22vh)}
+.logo{font-size:clamp(32px,11vw,46px);font-weight:900;line-height:1.05;letter-spacing:.02em;background:linear-gradient(#fff,#aeb8c1 50%,#f4f7f9 60%,#77828c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bar2{width:100%;max-width:300px;height:12px;border-radius:6px;background:#0008;overflow:hidden}
+.bar2 i{display:block;height:100%;background:#e0a415}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;max-width:360px}
+#grid button{padding:0;font-size:15px;aspect-ratio:1;line-height:1.1}
+#grid .ok{background:linear-gradient(#ffe9a0,#c89416)}
+#grid button:disabled{background:#59626a;color:#fff}
+</style>
+</head>
+<body>
+<div class="bar"><button class="ic" id="back" aria-label="Ana menü">‹</button><h1>Bölüm <span id="lv">1</span></h1><button class="ic" id="reset" aria-label="Yeniden başlat">↻</button><button class="ic" id="pauseBtn" aria-label="Duraklat">❚❚</button></div>
+<p id="hint"></p>
+<div id="stage"><div id="flash"></div><div id="win"><div class="card"><i class="hex"></i><i class="hex"></i><i class="hex"></i><h2>Bölüm tamamlandı!</h2><div class="row"><button id="again">Tekrar oyna</button><button id="next">Sonraki bölüm</button></div><button id="winHome">Ana menü</button></div></div></div>
+<div class="row"><button id="undo" class="wide">Geri al</button></div>
+<div class="screen on" id="home">
+<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#8d98a2"/><stop offset="1" stop-color="#d9dfe4"/></linearGradient></defs><path d="M50 3 91 26V74L50 97 9 74V26Z" fill="url(#m)" stroke="#333b42" stroke-width="3"/><circle cx="50" cy="50" r="27" fill="#e0a415"/><circle cx="50" cy="50" r="17" fill="#22272c"/><path d="M38 44l24-6M37 53l27-7M40 61l22-6" stroke="#aeb8c1" stroke-width="3"/></svg>
+<div class="logo">ETKİNLİK<br>CİVATA</div>
+<p id="prog"></p><div class="bar2"><i id="fill"></i></div>
+<button class="wide play" id="playBtn">OYNA</button><button class="wide" id="levelsBtn">Bölümler</button><button class="wide" id="setBtn">Ayarlar</button></div>
+<div class="screen" id="levels"><h2>Bölümler</h2><div id="grid"></div><button class="wide" id="levelsBack">Geri</button></div>
+<div class="screen modal" id="pause"><h2>Duraklatıldı</h2><button class="wide play" id="resume">Devam et</button><button class="wide" id="pRestart">Yeniden başlat</button><button class="wide" id="pSet">Ayarlar</button><button class="wide" id="pHome">Ana menü</button></div>
+<div class="screen modal" id="settings" style="z-index:7"><h2>Ayarlar</h2><button class="wide" id="tSound"></button><button class="wide" id="tMusic"></button><button class="wide" id="tVib"></button><p id="vibNote"></p><button class="wide" id="setBack">Tamam</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const TUT=[
+ [[[0,0,0],[0]],'Sağdaki somuna dokunun, sonra soldaki cıvataya dokunun.'],
+ [[[0,0,0,1],[1,1,1,0],[]],'Somun yalnızca boş cıvataya veya aynı rengin üstüne gider. Mavi somunu boş cıvataya alın.'],
+ [[[0,0,1,1],[1,1,0,0],[]],'Üst üste duran aynı renkler birlikte taşınır.'],
+ [[[0,0,1,1],[2,2,0,0],[1,1,2,2],[],[]],'Üç renk: boş cıvataları geçici yer olarak kullanın.'],
+ [[[0,1,1,2],[1,2,2,0],[2,0,0,1],[],[]],'Son alıştırma. Yanlış yaparsanız “Geri al”a dokunun.']];
+const top1=b=>b[b.length-1];
+const can=(a,b)=>a!==b&&a.length>0&&b.length<4&&(!b.length||top1(b)===top1(a));
+function move(s,i,j){const c=top1(s[i]);let n=0;do{s[j].push(s[i].pop());n++}while(top1(s[i])===c&&s[j].length<4);return n}
+const full=b=>b.length===4&&b.every(c=>c===b[0]);
+const won=s=>s.every(b=>!b.length||full(b));
+function solvable(s){const seen=new Set();let n=0;
+ return (function go(s){if(won(s))return true;const k=s.map(b=>b.join('')).sort().join('|');
+  if(seen.has(k)||++n>20000)return false;seen.add(k);
+  for(let i=0;i<s.length;i++)for(let j=0;j<s.length;j++)if(can(s[i],s[j])){const t=s.map(b=>b.slice());move(t,i,j);if(go(t))return true}
+  return false})(s)}
+function make(level){let q=level*7919;const rnd=()=>{q=q+0x6D2B79F5|0;let t=Math.imul(q^q>>>15,1|q);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+ if(level<=5)return TUT[level-1][0].map(b=>b.slice());
+ const n=level<8?4:level<11?5:6,need=Math.min(2*n+((level-6)>>1),3*n-2);let s,br;
+ do{const a=[];for(let c=0;c<n;c++)a.push(c,c,c,c);
+  for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
+  s=[];for(let i=0;i<n;i++)s.push(a.slice(i*4,i*4+4));
+  br=s.reduce((t,b)=>t+b.filter((c,k)=>k&&c!==b[k-1]).length,0);s.push([],[])
+ }while(br<need||!solvable(s));
+ return s}
+
+// sesler
+let AC,out,bgm,paused=true,step=0;
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let sound=get('somunSes')!=='0',music=get('somunMuzik')!=='0',vibr=get('somunTitresim')!=='0';
+const canVib=!!navigator.vibrate,vib=p=>{if(vibr&&canVib)try{navigator.vibrate(p)}catch(e){}};
+// yumuşak fon müziği
+setInterval(()=>{if(!music||!AC||AC.state!=='running'||document.hidden)return;
+ const ch=[[110,165,262],[87,131,220],[131,196,330],[98,147,247]][(step>>1)%4],t=AC.currentTime;
+ [...ch,ch[2]*(step%2?2:1.5)].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),w=t+(i>2?.9:0);o.type=i>2?'sine':'triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,w);g.gain.linearRampToValueAtTime(i>2?.025:.035,w+(i>2?.05:.8));g.gain.linearRampToValueAtTime(0,w+2.4);o.connect(g);g.connect(bgm);o.start(w);o.stop(w+2.5)});step++},2200);
+document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():AC.resume()});
+addEventListener('touchstart',()=>{},{passive:true});
+const BANK={},prev={};
+function audio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ if(!AC){AC=new C();const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;out=AC.createGain();out.gain.value=.8;out.connect(comp);comp.connect(AC.destination);
+  const rv=AC.createConvolver(),ir=make1(.3,(t)=>(Math.random()*2-1)*Math.exp(-t*20)),wet=AC.createGain();rv.buffer=ir;wet.gain.value=.14;bgm=AC.createGain();bgm.connect(comp);out.connect(rv);rv.connect(wet);wet.connect(comp);bank()}
+ if(AC.state!=='running')AC.resume()}
+['pointerdown','touchend','click'].forEach(e=>addEventListener(e,audio,true));
+function make1(dur,fn){const sr=AC.sampleRate,b=AC.createBuffer(1,sr*dur|0,sr),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=fn(i/sr,sr);return b}
+function norm(b){const d=b.getChannelData(0);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));for(let i=0;i<d.length;i++)d[i]/=m||1;return b}
+const J=x=>x*(.95+Math.random()*.1);
+// metal darbesi: sönümlenen titreşim kipleri + temas gürültüsü
+function strike(dur,modes,click,at=[0]){const M=modes.map(([f,a,k])=>[J(f),J(a),J(k)]);return norm(make1(dur,t=>{let v=0;for(const o of at){const u=t-o;if(u<0)continue;const g=o?.35:1;
+  for(const[f,a,k]of M)v+=g*a*Math.sin(6.2832*f*u)*Math.exp(-k*u)*Math.min(u*2500,1);v+=g*click*(Math.random()*2-1)*Math.exp(-u*700)}return v}))}
+// sürtünme: düzensiz gürültü metal rezonatörlerinden geçer
+function friction(dur,freqs,rate){const sr=AC.sampleRate,R=freqs.map(f=>({c:2*.994*Math.cos(6.2832*J(f)/sr),a:0,b:0}));let grain=0,lp=0;
+ return norm(make1(dur,t=>{if(Math.random()<rate/sr)grain=.5+Math.random();grain*=.996;lp+=.5*((Math.random()*2-1)-lp);const x=lp*(.25+grain);let v=x*.6;
+  for(const r of R){const y=x+r.c*r.a-.988*r.b;r.b=r.a;r.a=y;v+=y*.06}return v*Math.pow(Math.sin(Math.PI*t/dur),.7)}))}
+function bank(){const many=f=>[0,1,2,3].map(f);
+ BANK.unscrew=[many(()=>friction(.24,[1850,3100,4700],90)),.16];
+ BANK.move=[many(()=>friction(.22,[620,1450],45)),.05];
+ BANK.seat=[many(()=>strike(.45,[[165,1,30],[430,.45,34],[1180,.4,17],[2290,.22,24],[3760,.12,38]],.5,[0,J(.055)])),.6];
+ BANK.clank=[many(()=>strike(.5,[[310,.8,22],[870,.7,15],[1630,.6,14],[2480,.4,20],[4100,.2,30]],.8,[0,J(.07)])),.55];
+ BANK.click=[many(()=>strike(.06,[[1900,.6,110],[3400,.3,150]],.4)),.18];
+ const bell=[[0,523],[.12,659],[.24,784],[.4,1047],[.4,1319],[.4,1568]];
+ BANK.win=[[norm(make1(1.9,t=>{let v=0;for(const[o,f]of bell){const u=t-o;if(u<0)continue;const e=Math.min(u*300,1);
+   v+=e*(Math.sin(6.2832*f*u)*Math.exp(-3*u)+.4*Math.sin(6.2832*f*2*u)*Math.exp(-5*u)+.2*Math.sin(6.2832*f*2.76*u)*Math.exp(-9*u))}
+  if(t<.3)v+=1.6*Math.sin(6.2832*98*t)*Math.exp(-14*t);if(t>.4)v+=(Math.random()-.5)*.25*Math.exp(-5*(t-.4));return v}))],.55]}
+const lastS={};
+function play(k){if(!sound||!AC||AC.state!=='running')return;const now=AC.currentTime;if(now-(lastS[k]||-1)<.05)return;lastS[k]=now;
+ const[list,vol]=BANK[k];let i=Math.random()*list.length|0;if(list.length>1&&i===prev[k])i=(i+1)%list.length;prev[k]=i;
+ const n=AC.createBufferSource(),g=AC.createGain();n.buffer=list[i];if(k!=='win'){n.playbackRate.value=J(1);g.gain.value=J(vol)}else g.gain.value=vol;n.connect(g);g.connect(out);n.start()}
+function label(){const t=(id,n,v)=>$(id).textContent=n+': '+(v?'Açık':'Kapalı');t('tSound','Ses',sound);t('tMusic','Müzik',music);t('tVib','Titreşim',vibr&&canVib);
+ $('tVib').disabled=!canVib;$('vibNote').textContent=canVib?'':'Bu cihazın tarayıcısı titreşimi desteklemiyor (iPhone dahil).'}
+label();
+if(!window.THREE){$('prog').textContent='3D görüntü yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yeniden açın.'}else{
+const T=THREE,R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;
+$('stage').appendChild(R.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(26,1,.1,200);
+// stüdyo yansımaları
+const env=new T.Scene();env.background=new T.Color(0x20252a);
+[[0,8,2,10,3,4],[-8,2,4,2,9,3],[8,1,3,1.2,9,2],[0,1,9,9,1,1.2],[0,-8,2,9,5,.5],[3,3,-8,5,5,1]].forEach(([x,y,z,w,h,p])=>{
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({side:T.DoubleSide}));m.material.color.setScalar(p);m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)});
+scene.environment=new T.PMREMGenerator(R).fromScene(env,.03).texture;
+const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(3,6,5);scene.add(sun);
+// fırçalanmış metal dokusu
+const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+for(let y=0;y<256;y++){const v=170+Math.random()*85|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,y,256,1)}
+const brush=new T.CanvasTexture(cv);brush.wrapS=brush.wrapT=T.RepeatWrapping;
+const metal=(c,r)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),metalness:1,roughness:r,roughnessMap:brush,envMapIntensity:1.2});
+const steel=metal(0xd5dbe0,.3),dark=metal(0x6d757d,.55);
+const MAT=[0xd8342c,0x2a78e0,0x25a355,0xf0b21c,0x9148c9,0xe8e8e8].map(c=>metal(c,.38));
+// somun: altıgen, pahlı kenar, delik
+const sh=new T.Shape();for(let i=0;i<6;i++){const a=i*Math.PI/3;sh[i?'lineTo':'moveTo'](Math.cos(a)*.6,Math.sin(a)*.6)}
+const hole=new T.Path();hole.absarc(0,0,.36,0,Math.PI*2,true);sh.holes.push(hole);
+const nutG=new T.ExtrudeGeometry(sh,{depth:.36,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:24});
+nutG.translate(0,0,-.18);nutG.rotateX(-Math.PI/2);
+const ringG=new T.TorusGeometry(.375,.022,8,32);ringG.rotateX(Math.PI/2);
+// dişli cıvata
+const pr=[new T.Vector2(.29,0)];for(let y=0;y<2.45;y+=.11)pr.push(new T.Vector2(.29,y),new T.Vector2(.345,y+.055));
+pr.push(new T.Vector2(.29,2.5),new T.Vector2(.22,2.58),new T.Vector2(0,2.58));
+const rodG=new T.LatheGeometry(pr,28),washG=new T.CylinderGeometry(.68,.7,.1,40),headG=new T.CylinderGeometry(.66,.7,.26,6);
+const mesh=(geo,mat,p,y=0)=>{const m=new T.Mesh(geo,mat);m.position.y=y;p.add(m);return m};
+
+let level=1,bolts,start,hist=[],sel=null,N=[],P=[],bases=[],anim=[],group=new T.Group();scene.add(group);
+let unlocked=Math.max(1,parseInt(get('somunLv2'))||1),loaded=0;level=unlocked;
+const slotY=(i,k)=>P[i].y+.25+k*.49,liftY=i=>P[i].y+3.1;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function go(m,steps,bs){anim=anim.filter(a=>a.m!==m);anim.push({m,steps,bs:bs||[],t:0})}
+function build(){$('win').classList.remove('on');group.clear();anim=[];N=[];bases=[];sel=null;
+ const n=bolts.length,cols=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2;
+ P=bolts.map((_,i)=>{const r=(i/cols)|0,inRow=r?n-cols:cols;return{x:(i%cols-(inRow-1)/2)*1.5,y:rows>1?(r?-3.7:.2):-1.5}});
+ bolts.forEach((b,i)=>{const o=new T.Group();o.position.set(P[i].x,P[i].y,0);group.add(o);
+  bases[i]=mesh(headG,dark,o,-.22);mesh(washG,steel,o,-.04);mesh(rodG,steel,o);
+  N[i]=b.map((c,k)=>{const m=mesh(nutG,MAT[c],group);mesh(ringG,steel,m,.235);m.position.set(P[i].x,slotY(i,k),0);return m})});
+ fit();mark()}
+function fit(){const el=$('stage'),w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;
+ const n=bolts.length,cols=n<=4?n:Math.ceil(n/2),rows=n<=4?1:2,t=Math.tan(13*Math.PI/180);
+ const d=Math.max((rows>1?8:5.2)/2/t,(cols*1.5+.2)/2/(t*cam.aspect));
+ cam.position.set(0,d*.3,d*.954);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+function mark(){$('lv').textContent=level;const w=won(bolts);
+ $('hint').textContent=w?'':level<=5?TUT[level-1][1]:'';
+ bolts.forEach((b,i)=>bases[i].material=full(b)?MAT[b[0]]:dark)}
+const busy=i=>anim.some(a=>a.bs.includes(i));
+function lift(i){const m=top1(N[i]);go(m,[{d:260,y:liftY(i),spin:2.09,on:()=>play('unscrew')}])}
+function drop(i){const m=top1(N[i]),y=slotY(i,N[i].length-1);go(m,[{d:300,y,spin:-2.09,end:()=>play('seat')},{d:150,y,arc:.035}])}
+function carry(i,j,n,after){for(let k=0;k<n;k++){const m=N[i].pop();N[j].push(m);const y=slotY(j,N[j].length-1),up=Math.max(0,liftY(i)-m.position.y)/3;
+  go(m,[{d:k*430,hold:1},{d:120+up*150,y:liftY(i),spin:2.09,on:up>.2?()=>play('unscrew'):null},
+   {d:300,x:P[j].x,y:liftY(j),arc:.35,on:()=>play('move')},{d:340,y,spin:-4.19,end:()=>play('seat')},
+   {d:160,y,arc:.04,end:k===n-1?after:null}],[i,j])}}
+function finish(){mark();if(won(bolts)&&!$('win').classList.contains('on')&&!anim.some(a=>a.bs.length&&a.steps.length)){unlocked=Math.max(unlocked,level+1);put('somunLv2',unlocked);$('win').classList.add('on');play('win');vib([40,60,40,60,90])}}
+let shake=0;
+function hit(){play('clank');vib(60);shake=280;const f=$('flash');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0}))}
+function bump(i,j){const m=top1(N[i]),home=slotY(i,N[i].length-1),y=slotY(j,N[j].length)+.08;
+ go(m,[{d:100,y:liftY(i),spin:0},{d:300,x:P[j].x,y:liftY(j),arc:.3,on:()=>play('move')},
+  {d:190,y,e:t=>t*t,end:hit},{d:240,y:y+.55,e:t=>1-(1-t)*(1-t)},{d:200,y:liftY(j)},
+  {d:320,x:P[i].x,y:liftY(i),arc:.3,on:()=>play('move')},{d:320,y:home,spin:-2.09,end:()=>play('seat')},{d:150,y:home,arc:.03}],[i,j])}
+function pour(i,j){const n=move(bolts,i,j);hist.push([i,j,n]);carry(i,j,n,finish)}
+function tap(i){if(paused||won(bolts)||busy(i))return;
+ if(sel===null){if(bolts[i].length){sel=i;lift(i)}}
+ else if(sel===i){drop(i);sel=null}
+ else if(can(bolts[sel],bolts[i])){const s=sel;sel=null;pour(s,i)}
+ else{const s=sel;sel=null;bump(s,i)}}
+R.domElement.addEventListener('pointerdown',ev=>{const r=R.domElement.getBoundingClientRect();let best=-1,bd=1e9;
+ P.forEach((p,i)=>{const v=new T.Vector3(p.x,p.y+1.2,0).project(cam),dx=ev.clientX-r.left-(v.x+1)*r.width/2,dy=ev.clientY-r.top-(1-v.y)*r.height/2,d=dx*dx+dy*dy*.15;if(d<bd){bd=d;best=i}});
+ if(bd<60*60)tap(best)});
+function load(){bolts=make(level);start=JSON.stringify(bolts);hist=[];loaded=level;build()}
+function fade(f){$('stage').style.opacity=0;setTimeout(()=>{f();$('stage').style.opacity=1},230)}
+function show(id){['home','levels','pause','settings'].forEach(x=>$(x).classList.toggle('on',x===id));paused=!!id}
+function home(){const d=unlocked-1;$('prog').textContent=`Mevcut bölüm: ${unlocked}. Tamamlanan: ${d}`;$('fill').style.width=(d%10)*10+'%';show('home')}
+function open_(l){level=l;if(loaded!==l||won(bolts))load();show(null)}
+function grid(){const G=$('grid');G.innerHTML='';const total=Math.max(30,Math.ceil((unlocked+5)/5)*5);
+ for(let l=1;l<=total;l++){const b=document.createElement('button');b.disabled=l>unlocked;b.className=l<unlocked?'ok':'';
+  b.textContent=l>unlocked?'🔒 '+l:l<unlocked?l+' ✓':l;b.onclick=()=>{play('click');open_(l)};G.appendChild(b)}
+ show('levels');const c=G.children[unlocked-1];if(c)c.scrollIntoView({block:'center'})}
+const on=(id,f)=>$(id).onclick=()=>{play('click');f()};
+const restart=()=>fade(()=>{bolts=JSON.parse(start);hist=[];build()});
+let from=null;const settings=f=>{from=f;show('settings')};
+on('playBtn',()=>open_(unlocked));on('levelsBtn',grid);on('levelsBack',home);on('setBtn',()=>settings('home'));
+on('back',home);on('winHome',home);on('pHome',home);on('pauseBtn',()=>show('pause'));on('resume',()=>show(null));
+on('pRestart',()=>{show(null);restart()});on('pSet',()=>settings('pause'));on('setBack',()=>show(from));
+on('reset',restart);on('again',restart);
+on('next',()=>{$('win').classList.remove('on');level++;fade(load)});
+on('undo',()=>{if(won(bolts)||anim.some(a=>a.bs.length)||!hist.length)return;if(sel!==null){drop(sel);sel=null}
+ const[i,j,n]=hist.pop();for(let k=0;k<n;k++)bolts[i].push(bolts[j].pop());carry(j,i,n,mark)});
+const toggle=(id,f)=>$(id).onclick=()=>{f();label();audio();setTimeout(()=>play('click'),60)};
+toggle('tSound',()=>{sound=!sound;put('somunSes',sound?1:0)});
+toggle('tMusic',()=>{music=!music;put('somunMuzik',music?1:0);if(bgm)bgm.gain.value=music?1:0});
+toggle('tVib',()=>{vibr=!vibr;put('somunTitresim',vibr?1:0);vib(40)});
+addEventListener('resize',fit);
+let last=performance.now();
+(function loop(now=last){requestAnimationFrame(loop);const dt=Math.min(now-last,50);last=now;
+ if(paused)return;
+ anim=anim.filter(a=>{const s=a.steps[0],m=a.m;a.t+=dt;
+  if(!s.from){s.from={x:m.position.x,y:m.position.y,r:m.rotation.y};s.on&&s.on()}
+  const k=s.d?Math.min(a.t/s.d,1):1,e=(s.e||ease)(k),f=s.from;
+  if(!s.hold){if(s.x!==undefined)m.position.x=f.x+(s.x-f.x)*e;m.position.y=f.y+(s.y-f.y)*e+(s.arc||0)*Math.sin(Math.PI*k);m.rotation.y=f.r+(s.spin||0)*ease(k)}
+  if(k===1){a.steps.shift();a.t=0;s.end&&s.end()}
+  return a.steps.length>0});
+ if(shake>0){shake=Math.max(0,shake-dt);const a=shake/280;cam.position.x=Math.sin(shake*.09)*.13*a;group.position.y=Math.sin(shake*.13)*.06*a}
+ R.render(scene,cam)})();
+load();home();
+}
+</script>
+</body>
+</html>
